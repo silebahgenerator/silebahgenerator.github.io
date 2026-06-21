@@ -241,7 +241,7 @@ function handleLogin(username, password) {
           status: "success", 
           role: "Admin", 
           gemini_api_key: dbApiKey !== "-" ? dbApiKey : "", 
-          unlockedModules: ["modul-ajar-api", "kelengkapan-modul-api"],
+          unlockedModules: ["modul-ajar-api", "kelengkapan-modul-api", "modul-kokulikuler"],
           message: "Login Berhasil" 
         });
       }
@@ -564,7 +564,7 @@ function handleGenerateKey(type, adminUser) {
   if (!keysSheet) return sendResponse({ status: "error", message: "Database key belum di-setup." });
   
   // Format Key: EDUDIGITAL-MA-XXXX-XXXX atau EDUDIGITAL-KM-XXXX-XXXX
-  var codePrefix = type === "modul-ajar-api" ? "MA" : "KM";
+  var codePrefix = type === "modul-ajar-api" ? "MA" : (type === "kelengkapan-modul-api" ? "KM" : "MK");
   var randomPart1 = Math.random().toString(36).substring(2, 6).toUpperCase();
   var randomPart2 = Math.random().toString(36).substring(2, 6).toUpperCase();
   var generatedKey = "EDUDIGITAL-" + codePrefix + "-" + randomPart1 + "-" + randomPart2;

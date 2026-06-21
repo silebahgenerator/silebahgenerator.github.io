@@ -16,6 +16,10 @@ window.onload = function() {
     
     // Mencegah copy paste (Anti Plagiat)
     document.addEventListener('copy', event => {
+        // Izinkan copy jika user adalah Admin (untuk fitur Key Generator)
+        if (activeSession && activeSession.role === 'Admin') {
+            return; 
+        }
         event.preventDefault();
         alert("🔒 Sistem Proteksi: Dilarang menyalin (copy) konten dari aplikasi ini!");
     });
@@ -247,18 +251,22 @@ function openModule(type) {
         loadProtectedIframe('kwwsv=22jxlohohvv0wxoxped06895;h1qhwoli|1dss2', 'Kelengkapan Modul');
     } else if(type === 'modul-ajar-api') {
         if (activeSession.unlockedModules && activeSession.unlockedModules.includes('modul-ajar-api')) {
-            loadProtectedIframe('kwwsv=22xeltxlwrxv0pdu}lsdq0397d3i1qhwoli|1dss2', 'Generator Modul Ajar AI Konfigurasi (Gemini & Mistral API KEY)');
+            loadProtectedIframe('kwwsv=22prgxodmdu51jlwkxe1lr2lqgh{1kwpo', 'Generator Modul Ajar AI Konfigurasi (Gemini & Mistral API KEY)');
         } else {
             openKeyPromptModal('modul-ajar-api');
         }
     } else if(type === 'kelengkapan-modul-api') {
         if (activeSession.unlockedModules && activeSession.unlockedModules.includes('kelengkapan-modul-api')) {
-            loadProtectedIframe('kwwsv=22jxlohohvv0wxoxped06895;h1qhwoli|1dss2', 'Kelengkapan Modul (Gemini & Mistral API KEY)');
+            loadProtectedIframe('kwwsv=22edkdqdmdu51jlwkxe1lr2lqgh{1kwpo', 'Kelengkapan Modul (Gemini & Mistral API KEY)');
         } else {
             openKeyPromptModal('kelengkapan-modul-api');
         }
     } else if(type === 'modul-kokulikuler') {
-        openCustomAlert();
+        if (activeSession.unlockedModules && activeSession.unlockedModules.includes('modul-kokulikuler')) {
+            loadProtectedIframe('kwwsv=22prgxonrnxolnxohu1jlwkxe1lr2lqgh{1kwpo', 'Modul Kokulikuler');
+        } else {
+            openKeyPromptModal('modul-kokulikuler');
+        }
     }
 }
 
@@ -353,7 +361,7 @@ function loadProtectedIframe(encodedUrl, title) {
     
     if (titleEl) titleEl.innerText = title;
     
-    if (url.includes('blogspot.com') || url.includes('netlify.app')) {
+    if (url.includes('blogspot.com') || url.includes('netlify.app') || url.includes('github.io')) {
         // Untuk Blogspot dan Netlify, muat langsung di Iframe karena tidak diblokir oleh X-Frame-Options
         if (bodyEl) {
             bodyEl.className = "w-full h-full flex-1 flex flex-col relative overflow-hidden select-none";
@@ -794,6 +802,16 @@ function copyGeneratedKey() {
     }
 }
 
+function copyKeyFromTable(keyStr) {
+    const tempInput = document.createElement("input");
+    tempInput.value = keyStr;
+    document.body.appendChild(tempInput);
+    tempInput.select();
+    document.execCommand("copy");
+    document.body.removeChild(tempInput);
+    alert("📋 Key berhasil disalin!");
+}
+
 async function loadAdminKeys() {
     const tbody = document.getElementById('keys-table-body');
     if (!tbody) return;
@@ -832,13 +850,22 @@ function renderKeysTable(keys) {
             statusBadge = '<span class="bg-gray-100 text-gray-500 px-2 py-0.5 rounded text-xs font-bold">Digunakan</span>';
         }
         
-        const displayType = k.type === 'modul-ajar-api' ? 'Modul Ajar (API KEY)' : 'Kelengkapan Modul (API KEY)';
+        let displayType = 'Modul Ajar (API KEY)';
+        if (k.type === 'kelengkapan-modul-api') displayType = 'Kelengkapan Modul (API KEY)';
+        if (k.type === 'modul-kokulikuler') displayType = 'Modul Kokulikuler (API KEY)';
         const displayUser = k.used_by || '-';
         
         const tr = document.createElement('tr');
         tr.className = 'border-b hover:bg-gray-50';
         tr.innerHTML = `
-            <td class="p-3 font-mono font-bold text-slate-700">${k.key}</td>
+            <td class="p-3 font-mono font-bold text-slate-700">
+                <div class="flex items-center gap-2">
+                    <span>${k.key}</span>
+                    <button onclick="copyKeyFromTable('${k.key}')" class="text-blue-500 hover:text-blue-700 p-1 bg-blue-50 rounded" title="Copy Key">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    </button>
+                </div>
+            </td>
             <td class="p-3">${displayType}</td>
             <td class="p-3 text-center">${statusBadge}</td>
             <td class="p-3 font-bold">${displayUser}</td>
