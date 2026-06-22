@@ -246,23 +246,28 @@ function openModule(type) {
     }
 
     if(type === 'modul-ajar') {
+        logFeatureUsage('modul-ajar');
         loadProtectedIframe('kwwsv=22xeltxlwrxv0pdu}lsdq0397d3i1qhwoli|1dss2', 'Generator Modul Ajar AI Konfigurasi');
     } else if(type === 'kelengkapan-modul') {
+        logFeatureUsage('kelengkapan-modul');
         loadProtectedIframe('kwwsv=22jxlohohvv0wxoxped06895;h1qhwoli|1dss2', 'Kelengkapan Modul');
     } else if(type === 'modul-ajar-api') {
         if (activeSession.unlockedModules && activeSession.unlockedModules.includes('modul-ajar-api')) {
+            logFeatureUsage('modul-ajar-api');
             loadProtectedIframe('kwwsv=22prgxodmdu51jlwkxe1lr2lqgh{1kwpo', 'Generator Modul Ajar AI Konfigurasi (Gemini & Mistral API KEY)');
         } else {
             openKeyPromptModal('modul-ajar-api');
         }
     } else if(type === 'kelengkapan-modul-api') {
         if (activeSession.unlockedModules && activeSession.unlockedModules.includes('kelengkapan-modul-api')) {
+            logFeatureUsage('kelengkapan-modul-api');
             loadProtectedIframe('kwwsv=22edkdqdmdu51jlwkxe1lr2lqgh{1kwpo', 'Kelengkapan Modul (Gemini & Mistral API KEY)');
         } else {
             openKeyPromptModal('kelengkapan-modul-api');
         }
     } else if(type === 'modul-kokulikuler') {
         if (activeSession.unlockedModules && activeSession.unlockedModules.includes('modul-kokulikuler')) {
+            logFeatureUsage('modul-kokulikuler');
             loadProtectedIframe('kwwsv=22prgxonrnxolnxohu1jlwkxe1lr2lqgh{1kwpo', 'Modul Kokulikuler');
         } else {
             openKeyPromptModal('modul-kokulikuler');
@@ -456,6 +461,22 @@ function loadProtectedIframe(encodedUrl, title) {
 // ==========================================
 // FITUR LOGIC ADMIN DASHBOARD
 // ==========================================
+let adminUsersList = [];
+let adminCurrentPage = 1;
+let adminPageSize = 25;
+
+let adminKeysList = [];
+let adminKeysCurrentPage = 1;
+let adminKeysPageSize = 25;
+
+let adminLogsList = [];
+let adminLogsCurrentPage = 1;
+let adminLogsPageSize = 25;
+let adminLastStatsData = null;
+
+let myBarChart = null;
+let myPieChart = null;
+
 async function loadAdminData() {
     const tbody = document.getElementById('admin-table-body');
     if (!tbody) return;
@@ -469,7 +490,9 @@ async function loadAdminData() {
         const resData = await response.json();
         
         if(resData.status === 'success') {
-            renderAdminTable(resData.data);
+            adminUsersList = resData.data || [];
+            adminCurrentPage = 1;
+            renderAdminTable(adminUsersList);
         } else {
             tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-red-500">Gagal memuat data: ${resData.message}</td></tr>`;
         }
@@ -535,7 +558,24 @@ function renderAdminTable(users) {
         if(user.status_acc === 'Pending') pending++;
         if(user.status_acc === 'Aktif') aktif++;
         if(user.is_online) online++;
+    });
 
+    // Paginasi rendering tabel
+    const totalItems = pesertaList.length;
+    const totalPages = Math.ceil(totalItems / adminPageSize) || 1;
+
+    if (adminCurrentPage > totalPages) {
+        adminCurrentPage = totalPages;
+    }
+    if (adminCurrentPage < 1) {
+        adminCurrentPage = 1;
+    }
+
+    const startIndex = (adminCurrentPage - 1) * adminPageSize;
+    const endIndex = Math.min(startIndex + adminPageSize, totalItems);
+    const paginatedList = pesertaList.slice(startIndex, endIndex);
+
+    paginatedList.forEach(user => {
         // Label Status ACC
         let accBadge = '';
         if(user.status_acc === 'Aktif') accBadge = '<span class="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-bold border border-green-200">Aktif</span>';
@@ -586,7 +626,7 @@ function renderAdminTable(users) {
         tbody.appendChild(tr);
     });
 
-    if(pesertaList.length === 0) {
+    if(totalItems === 0) {
         tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-gray-500 italic">Belum ada pengguna terdaftar.</td></tr>`;
     }
 
@@ -600,6 +640,45 @@ function renderAdminTable(users) {
     if (statPendingEl) statPendingEl.innerText = pending;
     if (statAktifEl) statAktifEl.innerText = aktif;
     if (statOnlineEl) statOnlineEl.innerText = online;
+
+    // Update Pagination UI
+    const paginationInfoEl = document.getElementById('pagination-info');
+    const btnPrevEl = document.getElementById('btn-prev-page');
+    const btnNextEl = document.getElementById('btn-next-page');
+
+    if (paginationInfoEl) {
+        if (totalItems === 0) {
+            paginationInfoEl.innerText = "Menampilkan 0 - 0 dari 0 pengguna";
+        } else {
+            paginationInfoEl.innerText = `Menampilkan ${startIndex + 1} - ${endIndex} dari ${totalItems} pengguna`;
+        }
+    }
+
+    if (btnPrevEl) btnPrevEl.disabled = (adminCurrentPage === 1);
+    if (btnNextEl) btnNextEl.disabled = (adminCurrentPage === totalPages);
+}
+
+// Fungsi kontrol paginasi pengguna
+function changePageSize(val) {
+    adminPageSize = parseInt(val, 10);
+    adminCurrentPage = 1;
+    renderAdminTable(adminUsersList);
+}
+
+function prevAdminPage() {
+    if (adminCurrentPage > 1) {
+        adminCurrentPage--;
+        renderAdminTable(adminUsersList);
+    }
+}
+
+function nextAdminPage() {
+    const pesertaList = adminUsersList.filter(u => u.role !== 'Admin');
+    const totalPages = Math.ceil(pesertaList.length / adminPageSize) || 1;
+    if (adminCurrentPage < totalPages) {
+        adminCurrentPage++;
+        renderAdminTable(adminUsersList);
+    }
 }
 
 async function actionACC(username) {
@@ -728,29 +807,31 @@ async function saveExpiry() {
 function switchAdminTab(tabId) {
     const tabUsers = document.getElementById('admin-tab-users');
     const tabKeys = document.getElementById('admin-tab-keys');
+    const tabStats = document.getElementById('admin-tab-stats');
     const btnUsers = document.getElementById('tab-btn-users');
     const btnKeys = document.getElementById('tab-btn-keys');
+    const btnStats = document.getElementById('tab-btn-stats');
+    
+    if (tabUsers) tabUsers.classList.add('hidden');
+    if (tabKeys) tabKeys.classList.add('hidden');
+    if (tabStats) tabStats.classList.add('hidden');
+    
+    if (btnUsers) btnUsers.className = "px-4 py-2 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-bold text-sm transition focus:outline-none";
+    if (btnKeys) btnKeys.className = "px-4 py-2 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-bold text-sm transition focus:outline-none";
+    if (btnStats) btnStats.className = "px-4 py-2 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-bold text-sm transition focus:outline-none";
     
     if (tabId === 'users') {
         if (tabUsers) tabUsers.classList.remove('hidden');
-        if (tabKeys) tabKeys.classList.add('hidden');
-        if (btnUsers) {
-            btnUsers.className = "px-4 py-2 border-b-2 border-blue-600 text-blue-600 font-bold text-sm transition focus:outline-none";
-        }
-        if (btnKeys) {
-            btnKeys.className = "px-4 py-2 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-bold text-sm transition focus:outline-none";
-        }
+        if (btnUsers) btnUsers.className = "px-4 py-2 border-b-2 border-blue-600 text-blue-600 font-bold text-sm transition focus:outline-none";
         loadAdminData();
-    } else {
-        if (tabUsers) tabUsers.classList.add('hidden');
+    } else if (tabId === 'keys') {
         if (tabKeys) tabKeys.classList.remove('hidden');
-        if (btnUsers) {
-            btnUsers.className = "px-4 py-2 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-bold text-sm transition focus:outline-none";
-        }
-        if (btnKeys) {
-            btnKeys.className = "px-4 py-2 border-b-2 border-blue-600 text-blue-600 font-bold text-sm transition focus:outline-none";
-        }
+        if (btnKeys) btnKeys.className = "px-4 py-2 border-b-2 border-blue-600 text-blue-600 font-bold text-sm transition focus:outline-none";
         loadAdminKeys();
+    } else if (tabId === 'stats') {
+        if (tabStats) tabStats.classList.remove('hidden');
+        if (btnStats) btnStats.className = "px-4 py-2 border-b-2 border-blue-600 text-blue-600 font-bold text-sm transition focus:outline-none";
+        loadAdminStats();
     }
 }
 
@@ -815,7 +896,7 @@ function copyKeyFromTable(keyStr) {
 async function loadAdminKeys() {
     const tbody = document.getElementById('keys-table-body');
     if (!tbody) return;
-    tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-gray-500">Memuat key...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-gray-500">Memuat key...</td></tr>`;
     
     try {
         const response = await fetch(GAS_URL, {
@@ -828,12 +909,14 @@ async function loadAdminKeys() {
         const resData = await response.json();
         
         if (resData.status === 'success') {
-            renderKeysTable(resData.data);
+            adminKeysList = resData.data || [];
+            adminKeysCurrentPage = 1;
+            renderKeysTable(adminKeysList);
         } else {
-            tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-red-500">Gagal memuat: ${resData.message}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-red-500">Gagal memuat: ${resData.message}</td></tr>`;
         }
     } catch (e) {
-        tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-red-500">Koneksi gagal.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-red-500">Koneksi gagal.</td></tr>`;
     }
 }
 
@@ -842,18 +925,91 @@ function renderKeysTable(keys) {
     if (!tbody) return;
     tbody.innerHTML = '';
     
-    keys.forEach(k => {
-        let statusBadge = '';
-        if (k.status === 'Aktif') {
-            statusBadge = '<span class="bg-green-100 text-green-700 px-2 py-0.5 rounded text-xs font-bold">Aktif</span>';
-        } else {
-            statusBadge = '<span class="bg-gray-100 text-gray-500 px-2 py-0.5 rounded text-xs font-bold">Digunakan</span>';
-        }
-        
+    // Paginasi rendering tabel key
+    const totalItems = keys.length;
+    const totalPages = Math.ceil(totalItems / adminKeysPageSize) || 1;
+
+    if (adminKeysCurrentPage > totalPages) {
+        adminKeysCurrentPage = totalPages;
+    }
+    if (adminKeysCurrentPage < 1) {
+        adminKeysCurrentPage = 1;
+    }
+
+    const startIndex = (adminKeysCurrentPage - 1) * adminKeysPageSize;
+    const endIndex = Math.min(startIndex + adminKeysPageSize, totalItems);
+    const paginatedList = keys.slice(startIndex, endIndex);
+
+    paginatedList.forEach(k => {
         let displayType = 'Modul Ajar (API KEY)';
         if (k.type === 'kelengkapan-modul-api') displayType = 'Kelengkapan Modul (API KEY)';
         if (k.type === 'modul-kokulikuler') displayType = 'Modul Kokulikuler (API KEY)';
         const displayUser = k.used_by || '-';
+        
+        // Parse tanggal dibuat dan hitung mundur
+        const createdDate = parseGASDate(k.created_date);
+        let displayCreatedDate = k.created_date || '-';
+        let countdownText = '<span class="text-gray-400">-</span>';
+        let isExpired = false;
+        
+        if (createdDate) {
+            // Tampilkan tanggal dibuat yang rapi (hanya tanggal & waktu dasar)
+            const dateParts = displayCreatedDate.split(' ');
+            if (dateParts.length > 1) {
+                const timeParts = dateParts[1].split(':');
+                displayCreatedDate = `${dateParts[0]} ${timeParts[0]}:${timeParts[1]}`;
+            }
+            
+            const expiryTime = createdDate.getTime() + (30 * 24 * 60 * 60 * 1000); // 30 hari
+            const timeRemaining = expiryTime - Date.now();
+            
+            if (timeRemaining <= 0) {
+                countdownText = '<span class="text-red-500 font-bold">Expired</span>';
+                isExpired = true;
+            } else {
+                const days = Math.floor(timeRemaining / (24 * 60 * 60 * 1000));
+                const hours = Math.floor((timeRemaining % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
+                const minutes = Math.floor((timeRemaining % (60 * 60 * 1000)) / (60 * 1000));
+                
+                if (days > 0) {
+                    countdownText = `<span class="text-blue-600 font-bold">${days} hari ${hours} jam</span>`;
+                } else if (hours > 0) {
+                    countdownText = `<span class="text-amber-600 font-bold">${hours} jam ${minutes} mnt</span>`;
+                } else {
+                    countdownText = `<span class="text-rose-600 font-bold animate-pulse">${minutes} mnt</span>`;
+                }
+            }
+        }
+        
+        // Set Badge status
+        let statusBadge = '';
+        if (k.status === 'Aktif') {
+            if (isExpired) {
+                statusBadge = '<span class="bg-red-100 text-red-700 px-2 py-0.5 rounded text-xs font-bold">Expired</span>';
+            } else {
+                statusBadge = '<span class="bg-green-100 text-green-700 px-2 py-0.5 rounded text-xs font-bold">Aktif</span>';
+            }
+        } else {
+            statusBadge = '<span class="bg-gray-100 text-gray-500 px-2 py-0.5 rounded text-xs font-bold">Digunakan</span>';
+            countdownText = '<span class="text-gray-400">-</span>';
+        }
+        
+        // Setup tombol Aksi
+        let actionButtons = '';
+        if (k.status !== 'Aktif' || isExpired) {
+            actionButtons = `
+                <div class="flex items-center justify-center gap-1.5">
+                    <button onclick="reactivateKey('${k.key}')" class="bg-emerald-500 hover:bg-emerald-600 text-white px-2 py-1 rounded text-xs font-bold transition shadow-sm" title="Aktifkan/Reaktivasi kembali key ini">Aktifkan Lagi</button>
+                    <button onclick="deleteKey('${k.key}')" class="bg-red-500 hover:bg-red-600 text-white px-2 py-1 rounded text-xs font-bold transition shadow-sm">Hapus</button>
+                </div>
+            `;
+        } else {
+            actionButtons = `
+                <div class="flex items-center justify-center gap-1.5">
+                    <button onclick="deleteKey('${k.key}')" class="bg-red-500 hover:bg-red-600 text-white px-2 py-1 rounded text-xs font-bold transition shadow-sm">Hapus</button>
+                </div>
+            `;
+        }
         
         const tr = document.createElement('tr');
         tr.className = 'border-b hover:bg-gray-50';
@@ -867,17 +1023,55 @@ function renderKeysTable(keys) {
                 </div>
             </td>
             <td class="p-3">${displayType}</td>
+            <td class="p-3 text-center text-gray-600 font-mono text-xs">${displayCreatedDate}</td>
+            <td class="p-3 text-center text-xs">${countdownText}</td>
             <td class="p-3 text-center">${statusBadge}</td>
             <td class="p-3 font-bold">${displayUser}</td>
-            <td class="p-3 text-center">
-                <button onclick="deleteKey('${k.key}')" class="bg-red-500 hover:bg-red-600 text-white px-2 py-1 rounded text-xs font-bold transition">Hapus</button>
-            </td>
+            <td class="p-3 text-center">${actionButtons}</td>
         `;
         tbody.appendChild(tr);
     });
     
-    if (keys.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-gray-500 italic">Belum ada key yang dibuat.</td></tr>`;
+    if (totalItems === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-gray-500 italic">Belum ada key yang dibuat.</td></tr>`;
+    }
+
+    // Update Pagination UI
+    const paginationInfoEl = document.getElementById('pagination-keys-info');
+    const btnPrevEl = document.getElementById('btn-prev-keys-page');
+    const btnNextEl = document.getElementById('btn-next-keys-page');
+
+    if (paginationInfoEl) {
+        if (totalItems === 0) {
+            paginationInfoEl.innerText = "Menampilkan 0 - 0 dari 0 key";
+        } else {
+            paginationInfoEl.innerText = `Menampilkan ${startIndex + 1} - ${endIndex} dari ${totalItems} key`;
+        }
+    }
+
+    if (btnPrevEl) btnPrevEl.disabled = (adminKeysCurrentPage === 1);
+    if (btnNextEl) btnNextEl.disabled = (adminKeysCurrentPage === totalPages);
+}
+
+// Fungsi kontrol paginasi key generator
+function changeKeysPageSize(val) {
+    adminKeysPageSize = parseInt(val, 10);
+    adminKeysCurrentPage = 1;
+    renderKeysTable(adminKeysList);
+}
+
+function prevKeysPage() {
+    if (adminKeysCurrentPage > 1) {
+        adminKeysCurrentPage--;
+        renderKeysTable(adminKeysList);
+    }
+}
+
+function nextKeysPage() {
+    const totalPages = Math.ceil(adminKeysList.length / adminKeysPageSize) || 1;
+    if (adminKeysCurrentPage < totalPages) {
+        adminKeysCurrentPage++;
+        renderKeysTable(adminKeysList);
     }
 }
 
@@ -901,6 +1095,369 @@ async function deleteKey(key) {
         }
     } catch(e) {
         alert("❌ Terjadi kesalahan jaringan.");
+    }
+}
+
+// Fungsi reaktivasi key generator
+async function reactivateKey(key) {
+    if (!confirm(`Apakah Anda yakin ingin mengaktifkan kembali key "${key}"?\nIni akan mereset status key menjadi Aktif dan memulai ulang masa aktif 30 hari.`)) return;
+    
+    try {
+        const response = await fetch(GAS_URL, {
+            method: 'POST',
+            body: JSON.stringify({
+                action: 'reactivate_key',
+                key: key,
+                adminUser: activeSession.username
+            })
+        });
+        const resData = await response.json();
+        if (resData.status === 'success') {
+            alert("✅ Key berhasil diaktifkan kembali!");
+            loadAdminKeys();
+        } else {
+            alert("❌ Gagal mengaktifkan kembali key: " + resData.message);
+        }
+    } catch(e) {
+        alert("❌ Terjadi kesalahan jaringan.");
+    }
+}
+
+// Helper parsing tanggal format GAS (dd/MM/yyyy HH:mm:ss) ke Date object
+function parseGASDate(dateStr) {
+    if (!dateStr || dateStr === '-') return null;
+    try {
+        const parts = dateStr.toString().split(' ');
+        if (parts.length < 1) return null;
+        const dateParts = parts[0].split('/');
+        if (dateParts.length < 3) return null;
+        
+        const day = parseInt(dateParts[0], 10);
+        const month = parseInt(dateParts[1], 10) - 1;
+        const year = parseInt(dateParts[2], 10);
+        
+        let hours = 0, minutes = 0, seconds = 0;
+        if (parts.length > 1) {
+            const timeParts = parts[1].split(':');
+            if (timeParts.length >= 3) {
+                hours = parseInt(timeParts[0], 10);
+                minutes = parseInt(timeParts[1], 10);
+                seconds = parseInt(timeParts[2], 10);
+            }
+        }
+        return new Date(year, month, day, hours, minutes, seconds);
+    } catch(e) {
+        return null;
+    }
+}
+
+// ==========================================
+// PELACAKAN AKTIVITAS & STATISTIK PENGGUNAAN
+// ==========================================
+
+// Fungsi untuk mencatat aktivitas penggunaan fitur/kartu
+async function logFeatureUsage(featureType) {
+    if (!activeSession || !activeSession.username) return;
+    try {
+        fetch(GAS_URL, {
+            method: 'POST',
+            body: JSON.stringify({
+                action: 'log_activity',
+                username: activeSession.username,
+                feature: featureType
+            })
+        });
+    } catch (e) {
+        console.warn("Gagal mencatat log aktivitas:", e);
+    }
+}
+
+async function loadAdminStats() {
+    const featureStatsContainer = document.getElementById('feature-stats-container');
+    const tbody = document.getElementById('stats-table-body');
+    
+    if (featureStatsContainer) {
+        featureStatsContainer.innerHTML = '<div class="p-8 text-center text-gray-500">Memuat statistik...</div>';
+    }
+    if (tbody) {
+        tbody.innerHTML = '<tr><td colspan="3" class="p-6 text-center text-gray-500">Memuat log aktivitas...</td></tr>';
+    }
+    
+    try {
+        const response = await fetch(GAS_URL, {
+            method: 'POST',
+            body: JSON.stringify({
+                action: 'get_activity_stats',
+                adminUser: activeSession.username
+            })
+        });
+        const resData = await response.json();
+        
+        if (resData.status === 'success') {
+            adminLastStatsData = resData.stats || null;
+            adminLogsList = resData.logs || [];
+            adminLogsCurrentPage = 1;
+            renderAdminStats(resData.stats, adminLogsList);
+        } else {
+            if (tbody) tbody.innerHTML = `<tr><td colspan="3" class="p-6 text-center text-red-500">Gagal memuat: ${resData.message}</td></tr>`;
+        }
+    } catch (e) {
+        if (tbody) tbody.innerHTML = '<tr><td colspan="3" class="p-6 text-center text-red-500">Koneksi gagal.</td></tr>';
+    }
+}
+
+function renderAdminStats(stats, logs) {
+    const featureStatsContainer = document.getElementById('feature-stats-container');
+    const tbody = document.getElementById('stats-table-body');
+    
+    if (featureStatsContainer) {
+        featureStatsContainer.innerHTML = '';
+        
+        const featureNames = {
+            'modul-ajar': 'Modul Ajar',
+            'kelengkapan-modul': 'Kelengkapan Modul',
+            'modul-ajar-api': 'Modul Ajar (API KEY)',
+            'kelengkapan-modul-api': 'Kelengkapan Modul (API KEY)',
+            'modul-kokulikuler': 'Modul Kokulikuler'
+        };
+        
+        const allFeatures = ['modul-ajar', 'kelengkapan-modul', 'modul-ajar-api', 'kelengkapan-modul-api', 'modul-kokulikuler'];
+        
+        allFeatures.forEach(feat => {
+            const count = stats[feat] || 0;
+            const displayName = featureNames[feat] || feat;
+            
+            let progressColor = 'bg-blue-600';
+            if (feat === 'kelengkapan-modul') progressColor = 'bg-emerald-600';
+            if (feat === 'modul-ajar-api') progressColor = 'bg-amber-500';
+            if (feat === 'kelengkapan-modul-api') progressColor = 'bg-rose-500';
+            if (feat === 'modul-kokulikuler') progressColor = 'bg-purple-600';
+            
+            const div = document.createElement('div');
+            div.className = 'border-b pb-3';
+            div.innerHTML = `
+                <div class="flex justify-between items-center mb-1 text-sm">
+                    <span class="font-bold text-gray-700">${displayName}</span>
+                    <span class="font-bold text-gray-900">${count} kali</span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-2">
+                    <div class="${progressColor} h-2 rounded-full" style="width: ${Math.min(100, count > 0 ? (count * 5) : 0)}%"></div>
+                </div>
+            `;
+            featureStatsContainer.appendChild(div);
+        });
+    }
+    
+    if (tbody) {
+        tbody.innerHTML = '';
+        
+        const featureNames = {
+            'modul-ajar': '<span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded text-xs font-semibold">Modul Ajar</span>',
+            'kelengkapan-modul': '<span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded text-xs font-semibold">Kelengkapan Modul</span>',
+            'modul-ajar-api': '<span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded text-xs font-semibold">Modul Ajar (API KEY)</span>',
+            'kelengkapan-modul-api': '<span class="bg-rose-100 text-rose-800 px-2 py-0.5 rounded text-xs font-semibold">Kelengkapan Modul (API KEY)</span>',
+            'modul-kokulikuler': '<span class="bg-purple-100 text-purple-800 px-2 py-0.5 rounded text-xs font-semibold">Modul Kokulikuler</span>'
+        };
+        
+        // Paginasi rendering tabel log
+        const totalItems = logs.length;
+        const totalPages = Math.ceil(totalItems / adminLogsPageSize) || 1;
+
+        if (adminLogsCurrentPage > totalPages) {
+            adminLogsCurrentPage = totalPages;
+        }
+        if (adminLogsCurrentPage < 1) {
+            adminLogsCurrentPage = 1;
+        }
+
+        const startIndex = (adminLogsCurrentPage - 1) * adminLogsPageSize;
+        const endIndex = Math.min(startIndex + adminLogsPageSize, totalItems);
+        const paginatedList = logs.slice(startIndex, endIndex);
+
+        paginatedList.forEach(log => {
+            const displayFeature = featureNames[log.feature] || `<span class="bg-gray-100 text-gray-800 px-2 py-0.5 rounded text-xs font-semibold">${log.feature}</span>`;
+            
+            const tr = document.createElement('tr');
+            tr.className = 'border-b hover:bg-gray-50';
+            tr.innerHTML = `
+                <td class="p-3 text-gray-600 font-mono">${log.timestamp}</td>
+                <td class="p-3 font-bold text-slate-800">${log.username}</td>
+                <td class="p-3">${displayFeature}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+        
+        if (totalItems === 0) {
+            tbody.innerHTML = '<tr><td colspan="3" class="p-6 text-center text-gray-500 italic">Belum ada riwayat akses tercatat.</td></tr>';
+        }
+
+        // Update Pagination UI
+        const paginationInfoEl = document.getElementById('pagination-logs-info');
+        const btnPrevEl = document.getElementById('btn-prev-logs-page');
+        const btnNextEl = document.getElementById('btn-next-logs-page');
+
+        if (paginationInfoEl) {
+            if (totalItems === 0) {
+                paginationInfoEl.innerText = "Menampilkan 0 - 0 dari 0 riwayat";
+            } else {
+                paginationInfoEl.innerText = `Menampilkan ${startIndex + 1} - ${endIndex} dari ${totalItems} riwayat`;
+            }
+        }
+
+        if (btnPrevEl) btnPrevEl.disabled = (adminLogsCurrentPage === 1);
+        if (btnNextEl) btnNextEl.disabled = (adminLogsCurrentPage === totalPages);
+    }
+
+    // Gambar diagram batang dan lingkaran
+    renderCharts(stats);
+}
+
+// Fungsi kontrol paginasi log aktivitas
+function changeLogsPageSize(val) {
+    adminLogsPageSize = parseInt(val, 10);
+    adminLogsCurrentPage = 1;
+    if (adminLastStatsData) {
+        renderAdminStats(adminLastStatsData, adminLogsList);
+    }
+}
+
+function prevLogsPage() {
+    if (adminLogsCurrentPage > 1) {
+        adminLogsCurrentPage--;
+        if (adminLastStatsData) {
+            renderAdminStats(adminLastStatsData, adminLogsList);
+        }
+    }
+}
+
+function nextLogsPage() {
+    const totalPages = Math.ceil(adminLogsList.length / adminLogsPageSize) || 1;
+    if (adminLogsCurrentPage < totalPages) {
+        adminLogsCurrentPage++;
+        if (adminLastStatsData) {
+            renderAdminStats(adminLastStatsData, adminLogsList);
+        }
+    }
+}
+
+// Fungsi merender grafik menggunakan Chart.js
+function renderCharts(stats) {
+    const featureNames = {
+        'modul-ajar': 'Modul Ajar',
+        'kelengkapan-modul': 'Kelengkapan Modul',
+        'modul-ajar-api': 'Modul Ajar (API)',
+        'kelengkapan-modul-api': 'Kelengkapan Modul (API)',
+        'modul-kokulikuler': 'Modul Kokulikuler'
+    };
+    
+    const allFeatures = ['modul-ajar', 'kelengkapan-modul', 'modul-ajar-api', 'kelengkapan-modul-api', 'modul-kokulikuler'];
+    const labels = allFeatures.map(feat => featureNames[feat] || feat);
+    const dataValues = allFeatures.map(feat => stats[feat] || 0);
+    
+    const backgroundColors = [
+        'rgba(59, 130, 246, 0.75)',  // Blue
+        'rgba(16, 185, 129, 0.75)',  // Emerald
+        'rgba(245, 158, 11, 0.75)',  // Amber
+        'rgba(244, 63, 94, 0.75)',   // Rose
+        'rgba(147, 51, 234, 0.75)'   // Purple
+    ];
+    
+    const borderColors = [
+        'rgb(59, 130, 246)',
+        'rgb(16, 185, 129)',
+        'rgb(245, 158, 11)',
+        'rgb(244, 63, 94)',
+        'rgb(147, 51, 234)'
+    ];
+
+    // 1. Render Diagram Batang (Bar Chart)
+    const ctxBar = document.getElementById('chart-bar-stats');
+    if (ctxBar) {
+        if (myBarChart) {
+            myBarChart.destroy();
+        }
+        myBarChart = new Chart(ctxBar, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Jumlah Akses',
+                    data: dataValues,
+                    backgroundColor: backgroundColors,
+                    borderColor: borderColors,
+                    borderWidth: 1.5,
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            precision: 0,
+                            color: '#4b5563'
+                        },
+                        grid: {
+                            color: '#e5e7eb'
+                        }
+                    },
+                    x: {
+                        ticks: {
+                            color: '#4b5563',
+                            font: {
+                                size: 10
+                            }
+                        },
+                        grid: {
+                            display: false
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // 2. Render Diagram Lingkaran (Pie Chart)
+    const ctxPie = document.getElementById('chart-pie-stats');
+    if (ctxPie) {
+        if (myPieChart) {
+            myPieChart.destroy();
+        }
+        myPieChart = new Chart(ctxPie, {
+            type: 'pie',
+            data: {
+                labels: labels,
+                datasets: [{
+                    data: dataValues,
+                    backgroundColor: backgroundColors,
+                    borderColor: '#ffffff',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'right',
+                        labels: {
+                            boxWidth: 12,
+                            font: {
+                                size: 10
+                            },
+                            color: '#4b5563'
+                        }
+                    }
+                }
+            }
+        });
     }
 }
 

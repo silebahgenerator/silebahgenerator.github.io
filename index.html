@@ -6,6 +6,8 @@
     <title>Aplikasi EduDigital</title>
     <!-- Menggunakan Tailwind CSS untuk UI Modern -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js untuk Visualisasi Diagram -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <!-- CSS Terpisah -->
     <link rel="stylesheet" href="style.css">
 </head>
@@ -271,23 +273,39 @@
 
                 <!-- Navigation Tabs Admin -->
                 <div class="flex gap-4 mb-6 border-b border-gray-200">
-                    <button id="tab-btn-users" onclick="switchAdminTab('users')" class="px-4 py-2 border-b-2 border-blue-600 text-blue-600 font-bold text-sm transition">
+                    <button id="tab-btn-users" onclick="switchAdminTab('users')" class="px-4 py-2 border-b-2 border-blue-600 text-blue-600 font-bold text-sm transition focus:outline-none">
                         Manajemen Pengguna
                     </button>
-                    <button id="tab-btn-keys" onclick="switchAdminTab('keys')" class="px-4 py-2 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-bold text-sm transition">
+                    <button id="tab-btn-keys" onclick="switchAdminTab('keys')" class="px-4 py-2 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-bold text-sm transition focus:outline-none">
                         Key Generator
+                    </button>
+                    <button id="tab-btn-stats" onclick="switchAdminTab('stats')" class="px-4 py-2 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-bold text-sm transition focus:outline-none">
+                        Statistik Penggunaan
                     </button>
                 </div>
 
                 <!-- Tab Manajemen Pengguna -->
                 <div id="admin-tab-users" class="fade-in">
                     <!-- Table Controls -->
-                    <div class="bg-white rounded-t-lg shadow-sm p-4 border-b flex justify-between items-center">
+                    <div class="bg-white rounded-t-lg shadow-sm p-4 border-b flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                         <h2 class="text-lg font-bold text-gray-800">Manajemen Pengguna</h2>
-                        <button onclick="loadAdminData()" class="bg-blue-100 text-blue-700 px-3 py-1 rounded hover:bg-blue-200 text-sm font-bold flex items-center gap-1 transition">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-                            Refresh Data
-                        </button>
+                        <div class="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+                            <!-- Page Size Selector -->
+                            <div class="flex items-center gap-2 text-sm text-gray-600">
+                                <label for="admin-page-size" class="font-semibold text-xs text-gray-500">Tampilkan:</label>
+                                <select id="admin-page-size" onchange="changePageSize(this.value)" class="border border-gray-300 rounded px-2 py-1 bg-white text-xs font-bold text-gray-700 focus:outline-blue-500">
+                                    <option value="25" selected>25</option>
+                                    <option value="50">50</option>
+                                    <option value="100">100</option>
+                                    <option value="1000">1000</option>
+                                </select>
+                            </div>
+                            
+                            <button onclick="loadAdminData()" class="bg-blue-100 text-blue-700 px-3 py-1.5 rounded hover:bg-blue-200 text-xs font-bold flex items-center gap-1 transition">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                                Refresh Data
+                            </button>
+                        </div>
                     </div>
 
                     <!-- Table -->
@@ -308,6 +326,17 @@
                                 <tr><td colspan="7" class="p-8 text-center text-gray-500">Memuat data...</td></tr>
                             </tbody>
                         </table>
+                    </div>
+
+                    <!-- Pagination Controls -->
+                    <div class="bg-gray-50 px-4 py-3 border-t border-gray-200 flex items-center justify-between flex-col sm:flex-row gap-3">
+                        <div class="text-xs text-gray-600 font-semibold" id="pagination-info">
+                            Menampilkan 0 - 0 dari 0 pengguna
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button id="btn-prev-page" onclick="prevAdminPage()" class="bg-white hover:bg-gray-100 text-gray-700 border border-gray-300 px-3 py-1.5 rounded text-xs font-bold disabled:opacity-50 disabled:cursor-not-allowed transition">Sebelumnya</button>
+                            <button id="btn-next-page" onclick="nextAdminPage()" class="bg-white hover:bg-gray-100 text-gray-700 border border-gray-300 px-3 py-1.5 rounded text-xs font-bold disabled:opacity-50 disabled:cursor-not-allowed transition">Berikutnya</button>
+                        </div>
                     </div>
                 </div>
 
@@ -341,12 +370,23 @@
                         
                         <!-- List Keys Table -->
                         <div class="lg:col-span-2 bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-                            <div class="p-4 border-b flex justify-between items-center bg-gray-50 bg-gray-50">
+                            <div class="p-4 border-b flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-gray-50">
                                 <h3 class="text-md font-bold text-gray-800">Daftar Key Generator</h3>
-                                <button onclick="loadAdminKeys()" class="bg-blue-100 text-blue-700 px-3 py-1 rounded hover:bg-blue-200 text-xs font-bold flex items-center gap-1 transition">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-                                    Refresh Key
-                                </button>
+                                <div class="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+                                    <div class="flex items-center gap-2 text-xs text-gray-600">
+                                        <label for="admin-keys-page-size" class="font-semibold text-gray-500">Tampilkan:</label>
+                                        <select id="admin-keys-page-size" onchange="changeKeysPageSize(this.value)" class="border border-gray-300 rounded px-2 py-1 bg-white text-xs font-bold text-gray-700 focus:outline-blue-500">
+                                            <option value="25" selected>25</option>
+                                            <option value="50">50</option>
+                                            <option value="100">100</option>
+                                            <option value="1000">1000</option>
+                                        </select>
+                                    </div>
+                                    <button onclick="loadAdminKeys()" class="bg-blue-100 text-blue-700 px-3 py-1.5 rounded hover:bg-blue-200 text-xs font-bold flex items-center gap-1 transition">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                                        Refresh Key
+                                    </button>
+                                </div>
                             </div>
                             <div class="overflow-x-auto">
                                 <table class="w-full text-left border-collapse">
@@ -354,15 +394,105 @@
                                         <tr class="bg-gray-50 text-gray-600 text-xs border-b">
                                             <th class="p-3 font-bold">Key Generator</th>
                                             <th class="p-3 font-bold">Tipe Modul</th>
+                                            <th class="p-3 font-bold text-center">Tanggal Dibuat</th>
+                                            <th class="p-3 font-bold text-center">Masa Aktif (30 Hari)</th>
                                             <th class="p-3 font-bold text-center">Status</th>
                                             <th class="p-3 font-bold">Digunakan Oleh</th>
                                             <th class="p-3 font-bold text-center">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody id="keys-table-body" class="text-xs">
-                                        <tr><td colspan="5" class="p-6 text-center text-gray-500">Memuat data...</td></tr>
+                                        <tr><td colspan="7" class="p-6 text-center text-gray-500">Memuat data...</td></tr>
                                     </tbody>
                                 </table>
+                            </div>
+                            <!-- Pagination Controls for Keys -->
+                            <div class="bg-gray-50 px-4 py-2.5 border-t border-gray-200 flex items-center justify-between flex-col sm:flex-row gap-2">
+                                <div class="text-xs text-gray-600 font-semibold" id="pagination-keys-info">
+                                    Menampilkan 0 - 0 dari 0 key
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <button id="btn-prev-keys-page" onclick="prevKeysPage()" class="bg-white hover:bg-gray-100 text-gray-700 border border-gray-300 px-2.5 py-1 rounded text-xs font-bold disabled:opacity-50 disabled:cursor-not-allowed transition">Sebelumnya</button>
+                                    <button id="btn-next-keys-page" onclick="nextKeysPage()" class="bg-white hover:bg-gray-100 text-gray-700 border border-gray-300 px-2.5 py-1 rounded text-xs font-bold disabled:opacity-50 disabled:cursor-not-allowed transition">Berikutnya</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab Statistik Penggunaan -->
+                <div id="admin-tab-stats" class="hidden fade-in">
+                    <!-- Section Visualisasi Diagram -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                        <!-- Card Diagram Batang -->
+                        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+                            <h3 class="text-md font-bold text-gray-800 mb-4">Diagram Batang Penggunaan</h3>
+                            <div class="relative" style="height: 250px;">
+                                <canvas id="chart-bar-stats"></canvas>
+                            </div>
+                        </div>
+                        
+                        <!-- Card Diagram Lingkaran -->
+                        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+                            <h3 class="text-md font-bold text-gray-800 mb-4">Diagram Lingkaran Penggunaan</h3>
+                            <div class="relative flex justify-center items-center" style="height: 250px;">
+                                <canvas id="chart-pie-stats"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Statistik Ringkasan per Fitur -->
+                        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 h-fit">
+                            <h3 class="text-md font-bold text-gray-800 mb-4">Total Penggunaan per Fitur</h3>
+                            <div id="feature-stats-container" class="space-y-4">
+                                <div class="p-8 text-center text-gray-500">Memuat statistik...</div>
+                            </div>
+                        </div>
+                        
+                        <!-- Tabel Log Aktivitas Terbaru -->
+                        <div class="lg:col-span-2 bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+                            <div class="p-4 border-b flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-gray-50">
+                                <h3 class="text-md font-bold text-gray-800">Riwayat Akses Terbaru</h3>
+                                <div class="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+                                    <div class="flex items-center gap-2 text-xs text-gray-600">
+                                        <label for="admin-logs-page-size" class="font-semibold text-gray-500">Tampilkan:</label>
+                                        <select id="admin-logs-page-size" onchange="changeLogsPageSize(this.value)" class="border border-gray-300 rounded px-2 py-1 bg-white text-xs font-bold text-gray-700 focus:outline-blue-500">
+                                            <option value="25" selected>25</option>
+                                            <option value="50">50</option>
+                                            <option value="100">100</option>
+                                            <option value="1000">1000</option>
+                                        </select>
+                                    </div>
+                                    <button onclick="loadAdminStats()" class="bg-blue-100 text-blue-700 px-3 py-1.5 rounded hover:bg-blue-200 text-xs font-bold flex items-center gap-1 transition">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                                        Refresh Log
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="bg-gray-50 text-gray-600 text-xs border-b">
+                                            <th class="p-3 font-bold">Waktu Akses</th>
+                                            <th class="p-3 font-bold">Username</th>
+                                            <th class="p-3 font-bold">Fitur / Kartu</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="stats-table-body" class="text-xs">
+                                        <tr><td colspan="3" class="p-6 text-center text-gray-500">Memuat log aktivitas...</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <!-- Pagination Controls for Logs -->
+                            <div class="bg-gray-50 px-4 py-2.5 border-t border-gray-200 flex items-center justify-between flex-col sm:flex-row gap-2">
+                                <div class="text-xs text-gray-600 font-semibold" id="pagination-logs-info">
+                                    Menampilkan 0 - 0 dari 0 riwayat
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <button id="btn-prev-logs-page" onclick="prevLogsPage()" class="bg-white hover:bg-gray-100 text-gray-700 border border-gray-300 px-2.5 py-1 rounded text-xs font-bold disabled:opacity-50 disabled:cursor-not-allowed transition">Sebelumnya</button>
+                                    <button id="btn-next-logs-page" onclick="nextLogsPage()" class="bg-white hover:bg-gray-100 text-gray-700 border border-gray-300 px-2.5 py-1 rounded text-xs font-bold disabled:opacity-50 disabled:cursor-not-allowed transition">Berikutnya</button>
+                                </div>
                             </div>
                         </div>
                     </div>
